@@ -6,70 +6,51 @@ import requests
 app = Flask(__name__)
 CORS(app)
 
-# KEY RENDER KE ENVIRONMENT SE AAYEGI SIR - CODE ME NAHI SIR
 GEMINI_KEY = os.environ.get("GEMINI_KEY", "")
 TAVILY_KEY = os.environ.get("TAVILY_KEY", "")
 
-COURSES = {
-    "dca": "DCA - 6 Months, Fees ₹5,999. Word, Excel, Internet, Tally Basic. Beginner ke liye best hai.",
-    "pgdca": "PGDCA - 12 Months, Fees ₹9,999. MS Office + Tally + Internet. Job ke liye best hai. Call - 9776362047",
-    "adca": "ADCA - 12 Months, Fees ₹11,999. Advanced Diploma - Excel Advanced, Tally, Web Basics.",
-    "tally": "Tally + GST - 3 Months, Fees ₹4,999. Accounting, GST, Billing. Job me bahut demand hai.",
-    "hardware": "Computer Hardware - 4 Months, Fees ₹6,999. Repair, Assembling, Formatting, Printer, CCTV.",
-    "networking": "Networking - 4 Months, Fees ₹6,999. LAN, WiFi, Router, Crimping, IP Setting.",
-    "typing": "Typing Odia / English - 3 Months, Fees ₹2,999. Govt Job ke liye speed typing.",
-    "excel": "MS Excel Advanced - 2 Months, Fees ₹3,499. VLOOKUP, Pivot Table, PowerPoint.",
-    "fees": "Fees - DCA 5999, PGDCA 9999, Hardware 6999, Networking 6999, Tally 4999, Typing 2999.",
-    "timing": "Timing - Morning 7-10, Afternoon 12-4, Evening 4-7.",
-    "admission": "Admission Open Hai! Aadhar Card leke Centre aao. Free Demo Class milegi. Call - 9776362047",
-    "address": "APEX Computer Education, Bhikagadia, Odisha. Call - 9776362047"
-}
-
 @app.route("/")
 def home():
-    return "APEX API Chal Rahi Hai Sir! ✅"
+    return "APEX API Chal Rahi Hai ✅"
 
 @app.route("/ask")
-@app.route("/chat")
 def ask():
     q = request.args.get("q", "")
     low = q.lower()
 
-    if "your name" in low or "who are you" in low:
-        return jsonify({"answer": "I am APEX Assistant! Main APEX Computer Education, Bhikagadia ka Digital Assistant hu."})
-    if "how are you" in low:
-        return jsonify({"answer": "Main bahut badhiya hu! 😊 Aap kaise ho? Aapko kaunsa Course sikhna hai?"})
-    if "all course" in low or low.strip() == "courses":
-        return jsonify({"answer": "Hamare Courses: DCA 5999, PGDCA 9999, Hardware 6999, Networking 6999, Tally 4999, Typing 2999. Kisi ek ka naam likho!"})
+    # SIRF APEX WALA OFFLINE SIR - BAAKI SAB GOOGLE WALA SIR
+    if "dca" in low or "pgdca" in low or "tally" in low or "hardware" in low or "fee" in low or "course" in low:
+        return jsonify({"answer": "APEX Course ke liye Call karo - 9776362047. DCA 5999, PGDCA 9999, Tally 4999, Hardware 6999."})
 
-    for key, ans in COURSES.items():
-        if key in low:
-            return jsonify({"answer": ans})
-
-    # REAL-TIME INTERNET + AI
+    # 1. TAVILY - GOOGLE JAISA SEARCH SIR
+    netInfo = ""
+    tavilyAns = ""
     try:
-        s = requests.post("https://api.tavily.com/search", json={"api_key": TAVILY_KEY, "query": q, "max_results": 3, "include_answer": True}, timeout=10)
+        s = requests.post("https://api.tavily.com/search", json={"api_key": TAVILY_KEY, "query": q, "max_results": 5, "include_answer": True, "search_depth": "advanced"}, timeout=15)
         sdata = s.json()
-        netInfo = sdata.get("answer", "") or " ".join([r.get("content","") for r in sdata.get("results",[])])[:2000]
+        tavilyAns = sdata.get("answer", "")
+        netInfo = tavilyAns or " ".join([r.get("content","") for r in sdata.get("results",[])])[:3000]
+        print("TAVILY:", tavilyAns[:200])
+    except Exception as e:
+        print("TAVILY FAIL:", e)
 
+    # 2. GEMINI - GOOGLE AI SIR
+    try:
         g = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={GEMINI_KEY}",
-            json={"contents":[{"parts":[{"text": f"You are APEX Assistant, Bhikagadia computer centre helper. Use this real-time internet info: {netInfo} Question: {q} Answer in simple Hinglish, short, easy. If question asks for code, give full code."}]}]}, timeout=20)
+            json={"contents":[{"parts":[{"text": f"You are a helpful assistant. Use this Google search info: {netInfo} Question: {q} Give short, correct answer in simple English/Hinglish. If question asks name, give name directly."}]}]}, timeout=20)
         gdata = g.json()
         ans = gdata["candidates"][0]["content"]["parts"][0]["text"]
         return jsonify({"answer": ans})
     except Exception as e:
-        print(e)
+        print("GEMINI FAIL:", e)
 
-    try:
-        clean = low.replace("what is","").replace("who is","").strip()
-        r = requests.get(f"https://en.wikipedia.org/api/rest_v1/page/summary/{clean}", timeout=5)
-        data = r.json()
-        if "extract" in data:
-            return jsonify({"answer": data["extract"][:600]})
-    except:
-        pass
+    # 3. AGAR GEMINI FAIL - TO TAVILY KA ANSWER HI DE DO SIR - GOOGLE WALA SIR
+    if tavilyAns:
+        return jsonify({"answer": tavilyAns})
+    if netInfo:
+        return jsonify({"answer": netInfo[:600]})
 
-    return jsonify({"answer": "Bahut achha question hai! Detail ke liye Call karo - 9776362047."})
+    return jsonify({"answer": "Google se nahi mila Sir - Call karo - 9776362047."})
 
 if __name__ == "__main__":
     app.run(port=10000)
