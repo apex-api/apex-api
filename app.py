@@ -1,3 +1,4 @@
+import os
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import requests
@@ -5,8 +6,9 @@ import requests
 app = Flask(__name__)
 CORS(app)
 
-GEMINI_KEY = "YAHAN APKI GEMINI KEY DALO"
-TAVILY_KEY = "YAHAN APKI TAVILY KEY DALO"
+# KEY RENDER KE ENVIRONMENT SE AAYEGI SIR - CODE ME NAHI SIR
+GEMINI_KEY = os.environ.get("GEMINI_KEY", "")
+TAVILY_KEY = os.environ.get("TAVILY_KEY", "")
 
 COURSES = {
     "dca": "DCA - 6 Months, Fees ₹5,999. Word, Excel, Internet, Tally Basic. Beginner ke liye best hai.",
@@ -33,7 +35,6 @@ def ask():
     q = request.args.get("q", "")
     low = q.lower()
 
-    # 1. PEHLE BAAT-CHEET WALE
     if "your name" in low or "who are you" in low:
         return jsonify({"answer": "I am APEX Assistant! Main APEX Computer Education, Bhikagadia ka Digital Assistant hu."})
     if "how are you" in low:
@@ -41,19 +42,16 @@ def ask():
     if "all course" in low or low.strip() == "courses":
         return jsonify({"answer": "Hamare Courses: DCA 5999, PGDCA 9999, Hardware 6999, Networking 6999, Tally 4999, Typing 2999. Kisi ek ka naam likho!"})
 
-    # 2. PEHLE APEX COURSES
     for key, ans in COURSES.items():
         if key in low:
             return jsonify({"answer": ans})
 
-    # 3. BAAKI SAB - REAL-TIME INTERNET + AI SIR
+    # REAL-TIME INTERNET + AI
     try:
-        # Internet se Real-Time Search
         s = requests.post("https://api.tavily.com/search", json={"api_key": TAVILY_KEY, "query": q, "max_results": 3, "include_answer": True}, timeout=10)
         sdata = s.json()
         netInfo = sdata.get("answer", "") or " ".join([r.get("content","") for r in sdata.get("results",[])])[:2000]
 
-        # AI se Answer Banao
         g = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={GEMINI_KEY}",
             json={"contents":[{"parts":[{"text": f"You are APEX Assistant, Bhikagadia computer centre helper. Use this real-time internet info: {netInfo} Question: {q} Answer in simple Hinglish, short, easy. If question asks for code, give full code."}]}]}, timeout=20)
         gdata = g.json()
@@ -62,7 +60,6 @@ def ask():
     except Exception as e:
         print(e)
 
-    # 4. LAST ME WIKIPEDIA
     try:
         clean = low.replace("what is","").replace("who is","").strip()
         r = requests.get(f"https://en.wikipedia.org/api/rest_v1/page/summary/{clean}", timeout=5)
